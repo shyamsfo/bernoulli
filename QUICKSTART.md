@@ -140,7 +140,7 @@ See [`DEPLOY.md`](DEPLOY.md) for the full walkthrough: AWS instance recommendati
 
 Lifted from [`AUDIT.md`](AUDIT.md):
 
-- **No Terraform or `serve-up` recipes.** The operational wiring that runs `bernoulli-api.nuwire.dev` lives in a private sibling repo. [`DEPLOY.md`](DEPLOY.md) gives you a self-serve path that doesn't depend on it.
+- **No Terraform or `serve-up` recipes.** The operational wiring that runs `infer-aws.bernoulli.live` lives in a private sibling repo. [`DEPLOY.md`](DEPLOY.md) gives you a self-serve path that doesn't depend on it.
 - **No marketing site / Chrome extension / Salesforce integration.** All private.
 - **No PyPI package yet.** For now, `pip install git+https://github.com/shyamsfo/bernoulli.git@main` works — that's how the HF Space installs it.
 

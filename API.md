@@ -30,8 +30,7 @@ For a tutorial walkthrough with worked examples per question type, read [`HTTP.m
 
 | | |
 |---|---|
-| **Production** | `https://bernoulli-api.nuwire.dev` |
-| **Staging** | `https://bernoulli-api-staging.nuwire.dev` (same backend as prod; swap-mechanism test only) |
+| **Production** | `https://infer-aws.bernoulli.live` |
 | **Local dev** | `http://localhost:8000` after `just serve-start` (daily/prod path) or `just dev serve-local` (local uvicorn) |
 | **Protocol** | HTTPS 1.1 / 2 (ssd2 nginx terminates TLS → plain HTTP to the backend) |
 | **Media type** | `application/json`, UTF-8 |
@@ -298,7 +297,7 @@ Full load numbers in [`evals/reports/loadtest.md`](evals/reports/loadtest.md).
 ### Request
 
 ```bash
-curl -X POST https://bernoulli-api.nuwire.dev/v1/decide \
+curl -X POST https://infer-aws.bernoulli.live/v1/decide \
   -H "Authorization: Bearer $BERNOULLI_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
@@ -376,7 +375,7 @@ The point: your code branches on **confidence** and **expected value**, not just
 ```python
 import requests, os
 
-BASE = "https://bernoulli-api.nuwire.dev"
+BASE = "https://infer-aws.bernoulli.live"
 KEY  = os.environ["BERNOULLI_API_KEY"]
 
 def decide(state_text, questions, debias="reverse", calibrated=True):
@@ -397,7 +396,7 @@ def decide(state_text, questions, debias="reverse", calibrated=True):
 ### TypeScript (fetch)
 
 ```typescript
-const BASE = "https://bernoulli-api.nuwire.dev";
+const BASE = "https://infer-aws.bernoulli.live";
 
 async function decide(
   stateText: string,
@@ -425,7 +424,7 @@ async function decide(
 
 ```apex
 public class BernoulliClient {
-    private static final String BASE = 'https://bernoulli-api.nuwire.dev';
+    private static final String BASE = 'https://infer-aws.bernoulli.live';
 
     public static Map<String, Object> decide(String stateText, List<Map<String, Object>> questions) {
         HttpRequest req = new HttpRequest();
@@ -450,7 +449,7 @@ public class BernoulliClient {
 ```
 
 **Salesforce setup prerequisites:**
-1. **Remote Site Settings**: add `https://bernoulli-api.nuwire.dev` (and the staging URL if used).
+1. **Remote Site Settings**: add `https://infer-aws.bernoulli.live`.
 2. **Named Credential** (recommended): store the API key as a Named Credential's authentication header; reference via `callout:BernoulliAPI` instead of hard-coded `System.Label`.
 
 ---
