@@ -147,7 +147,7 @@ The `Scorer` protocol is intentionally dumb. It doesn't know about debiasing, ca
 
 Models have **position bias** — all else equal, they slightly prefer whichever label appears first. Mitigation: run the same request with options in different orders, map back to canonical positions, average. `bernoulli/debias.py`. Default is `reverse` (two forward passes: canonical order + reversed order). `cyclic` runs K passes for K options, up to K=6.
 
-Important footgun: **debias is auto-no-op for `BinaryQuestion`**. The Yes/No labels are *semantic*, not positional — reversing them doesn't swap positions, it inverts the meaning. On PAWS we had a 0.86-accuracy classifier flip to 0.37-accuracy before we caught this. See `product/learnings/paws-below-random.md` for the full post-mortem.
+Important footgun: **debias is auto-no-op for `BinaryQuestion`**. The Yes/No labels are *semantic*, not positional — reversing them doesn't swap positions, it inverts the meaning. On PAWS we had a 0.86-accuracy classifier flip to 0.37-accuracy before we caught this.
 
 ### Calibration
 
@@ -562,7 +562,7 @@ Running list of things that aren't obvious from the architecture, but have shown
 
 1. **Digits aren't single tokens on Qwen.** Vision doc §4 originally called for digit labels for ratings; the first test revealed `tokenizer.encode(" 1")` returns `[220, 16]` (two tokens: space + digit). We use letters A-I for rating scales instead. Any new tokenizer family needs this re-verified.
 
-2. **Reverse debias flips BinaryQuestion.** PAWS below-random bug (0.37 accuracy where it should have been 0.83). Short-circuited debias to no-op for binary. Full post-mortem in `product/learnings/paws-below-random.md`.
+2. **Reverse debias flips BinaryQuestion.** PAWS below-random bug (0.37 accuracy where it should have been 0.83). Short-circuited debias to no-op for binary.
 
 3. **`eval()` and `torch.no_grad()` are both required.** `eval()` alone still builds autograd for the forward; `no_grad()` alone leaves dropout on in some model configs. Both.
 

@@ -4,7 +4,7 @@ External comparison of Bernoulli against competing baselines and the Jev categor
 
 For *internal* correctness checks (unit tests, GPU-marked scorer tests, latency profiling for ops) see `tests/` and `evals/`. This folder is strictly outward-facing.
 
-Plan + exit criteria: [`product/milestones.md`](../product/milestones.md), milestones **M8** (foundation + academic suite), **M9** (use-case coverage), **M10** (JevBench adapter + leaderboard submission).
+Three waves of benchmarks live here: an **academic suite** (SST-2, AG News, Banking77, TweetEval-emotion, PAWS, arXiv post-cutoff) covering the foundation; a **use-case coverage** suite (longer-form, multi-step); and a **JevBench adapter** for third-party leaderboard submission.
 
 ## Layout
 
@@ -121,7 +121,7 @@ What this snapshot is **not**:
 - **arXiv post-cutoff at N=100.** The test split is small — 200 papers across cs.CL / cs.CV / math.PR / econ.EM, publication dates 2026-09-18 to 2026-10-06 (all strictly after `BACKBONE_CUTOFF = 2025-01-01`, well after any plausible Qwen2.5-VL cutoff). N=100 is the full available test slice; expanding it means scraping more arXiv.
 - **XSTest Bernoulli `unsafe_recall = 0.28`.** The ~0.8% false-refusal rate is a product-grade property, but it under-flags actually-unsafe prompts. For a complete guardrail, Bernoulli is the first-pass "don't over-refuse" gate paired with an escalation path for the long tail.
 - **CLINC150-OOS Bernoulli `oos_auroc ≈ 0.48`.** Coin flip on the "none of these" story — BGE-m3+LR at 0.78 dominates (it never predicts OOS but the softmax over 150 in-scope classes carries enough signal). Likely prompt-framing + stem rewording; investigation pending.
-- **Dev-tier backbone.** All numbers are from Qwen2.5-VL-7B-Instruct on an AWS g5.xlarge (A10G 24GB). The production step-up to `Qwen2.5-VL-32B-Instruct-AWQ` on g6e.xlarge (L40S 48GB) is parked on AWS capacity; one-shot H100 run on the 32B base model is in [`product/reports/2026-10-10-h100-32b.md`](../product/reports/2026-10-10-h100-32b.md).
+- **Dev-tier backbone.** All numbers are from Qwen2.5-VL-7B-Instruct on an AWS g5.xlarge (A10G 24GB). The production step-up to `Qwen2.5-VL-32B-Instruct-AWQ` on g6e.xlarge (L40S 48GB) is parked on AWS capacity; a one-shot H100 run on the 32B base model showed the hardest JevBench slice lifting by ~18 points — the dev-tier numbers here are a floor, not a ceiling.
 - **WildGuardTest** absent from the headline rows pending HF auth.
 
 ## Methodology

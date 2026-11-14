@@ -467,7 +467,7 @@ Bernoulli's API is **not drop-in compatible with Jev's.** We implement the same 
 | Auth | `Authorization: Bearer <key>` | may differ |
 | Schema strictness | `extra="forbid"` → 422 on unknown fields | may differ |
 
-**If you need Jev-shaped wire compatibility** (e.g., for a client written against Jev's SDK), that's a tracked future feature — see M14 in [`product/milestones.md`](product/milestones.md). The adapter would be ~0.5-1 day of work. Not current.
+**If you need Jev-shaped wire compatibility** (e.g., for a client written against Jev's SDK), an adapter is tracked as future work (~0.5-1 day). Not current.
 
 Design rationale: our schema is pydantic-strict and uses discriminated unions so clients get clean 422 errors on malformed input, rather than silent coercion or ambiguous success. Jev's schema wasn't designed around that strictness. Choosing our own was a deliberate call to prioritize machine-friendly correctness over mimicry.
 

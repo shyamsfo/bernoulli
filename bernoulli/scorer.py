@@ -172,8 +172,7 @@ class HFScorer:
         # We only read the last-position logits, so ask the backbone to project
         # just that one position through lm_head. On a ~150k-vocab VLM at full
         # context (8192 tokens) this cuts the final allocation from ~2.5 GB to
-        # ~300 KB and prevents OOMs on long prompts. See product/milestones.md
-        # (background: the Chrome extension hits this with full-page ToS text).
+        # ~300 KB and prevents OOMs on long prompts.
         forward_kwargs: dict[str, Any] = {}
         if self._supports_logits_to_keep:
             forward_kwargs["logits_to_keep"] = 1

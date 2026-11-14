@@ -216,7 +216,7 @@ Every number is at N=500 (arXiv at N=100 — the full available test slice). Num
 6. **Latency with multiple questions.** ~70 ms per additional question (vs full HTTP call per question for prompt-and-parse). Natural fit when the same input needs several classifications. [`evals/reports/loadtest.md`](evals/reports/loadtest.md).
 7. **One output token, bounded cost.** `max_tokens=1` means output-token line items don't scale with answer length. Useful when self-hosting (one forward pass per question) or when per-token pricing is bad.
 8. **Open weights, no API lock-in.** Apache 2.0, swappable backbone. Three deployment modes (self-host, managed-on-your-cloud, hosted-by-us). Zero outbound calls at inference time on the self-host path.
-9. **Production backbone step-up looks promising.** A one-shot H100 rental of Qwen2.5-VL-32B lifted the hardest JevBench slice by ~18 points — see [`product/reports/2026-10-10-h100-32b.md`](product/reports/2026-10-10-h100-32b.md). The dev-tier numbers you see here are a floor, not a ceiling.
+9. **Production backbone step-up looks promising.** A one-shot H100 rental of Qwen2.5-VL-32B lifted the hardest JevBench slice by ~18 points. The dev-tier numbers you see here are a floor, not a ceiling.
 
 ---
 

@@ -1,7 +1,6 @@
 """External benchmark comparisons for Bernoulli.
 
-See `benchmarks/README.md` for the layout and `product/milestones.md`
-M8-M10 for the plan this package implements. Everything here is
+See `benchmarks/README.md` for the layout. Everything here is
 outward-facing — publishable, reproducible comparisons against the
 competing baselines and the Jev category.
 

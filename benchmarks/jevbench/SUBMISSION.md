@@ -40,7 +40,7 @@ Dev-tier backbone Qwen2.5-VL-7B-Instruct @ cc594898
 on AWS g5.xlarge spot (A10G 24GB), scored via native logprobs at the
 answer position (probs_source="native"), not JSON-schema-constrained text
 generation. Production step-up to Qwen2.5-VL-32B-AWQ is parked on AWS
-capacity (tracked in product/milestones.md M4e).
+capacity.
 
 Results reproducible from:
   https://github.com/shyamsfo/bernoulli/blob/<SHA>/benchmarks/jevbench/results/<date>.md
@@ -72,7 +72,7 @@ by raw GitHub URL (`https://github.com/shyamsfo/bernoulli/blob/<SHA>/...`).
 1. **Record the submission ID** (if the form issues one) in the next commit
    message so future-you can trace it: `M10 step 5: submission queued, id=<ID>`.
 2. **Wait on the free FIFO queue.** No ETA is published; expect days to weeks.
-3. **When the entry posts**, run the follow-ups tracked in `product/milestones.md` M10:
+3. **When the entry posts**, run these follow-ups:
    - Link the leaderboard URL from `README.md` ("as ranked on JevBench — rank #N")
    - Add the row to `web/benchmarks.html` + link to the Benchmark Heaven page
    - Append a benchmark-state snapshot documenting rank + gap-to-#1

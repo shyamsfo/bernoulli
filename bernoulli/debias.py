@@ -17,11 +17,11 @@ array indexed by canonical option order.
 **BinaryQuestion exception.** For binary questions the labels are the
 semantic tokens `Yes` and `No` themselves. Reversing their order rewrites
 the prompt as `Yes) No / No) Yes`, which doesn't just swap positions — it
-inverts the meaning the model has to track. In practice (see
-`product/learnings/paws-below-random.md`) the reverse pass compounds the
-model's `Yes`-token prior instead of canceling it, which can flip a
-correct 86% classifier into a wrong 38% one. So reverse/cyclic debias is
-short-circuited to a no-op whenever `question` is a `BinaryQuestion`.
+inverts the meaning the model has to track. The reverse pass then compounds
+the model's `Yes`-token prior instead of canceling it, which can flip a
+correct 86% classifier into a wrong 38% one (observed on PAWS). So
+reverse/cyclic debias is short-circuited to a no-op whenever `question`
+is a `BinaryQuestion`.
 Position bias on binary is a real problem but needs a different
 mechanism (e.g. rewording the question stem) — not label reordering.
 """

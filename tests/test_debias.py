@@ -163,8 +163,8 @@ class TestDebiasModes:
 
         Yes/No are semantic labels, not arbitrary positions. Reversing their
         order would compound the Yes-token prior rather than cancel position
-        bias (see product/learnings/paws-below-random.md). The debias module
-        short-circuits to a single-pass "none" for binary.
+        bias. The debias module short-circuits to a single-pass "none" for
+        binary.
         """
         q = BinaryQuestion(id="q", prompt="urgent?")
         tok = _FakeTokenizer()
