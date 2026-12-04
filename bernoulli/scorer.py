@@ -20,13 +20,23 @@ above (nearly every modern HF-hosted LM is).
 
 from __future__ import annotations
 
+import threading
+from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any, Protocol, cast, runtime_checkable
 
 import numpy as np
 from numpy.typing import NDArray
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+
     from transformers import PreTrainedModel
+
+
+class InputTooLargeError(Exception):
+    """The prompt can't be scored on this backend: it exceeds `max_model_len`
+    tokens, or a single forward pass over it ran out of GPU memory. The server
+    maps this to HTTP 413."""
 
 
 @runtime_checkable
@@ -118,6 +128,11 @@ class HFScorer:
     Loads the full model at construction and asserts single-token labels on the
     tokenizer. All subsequent `score` calls run under `torch.no_grad()` and
     return numpy arrays decoupled from the GPU.
+
+    Forward passes are serialized with a lock: the server dispatches requests
+    on a thread pool, and concurrent passes over one model on one GPU each
+    allocate their own activations, so a burst of long prompts OOMs together.
+    One pass at a time keeps peak memory at weights + one prompt's activations.
     """
 
     def __init__(
@@ -127,6 +142,7 @@ class HFScorer:
         revision: str | None = None,
         dtype: str = "bfloat16",
         device: str = "cuda",
+        max_model_len: int | None = None,
     ) -> None:
         import inspect
 
@@ -138,6 +154,8 @@ class HFScorer:
         self.model_id = model_id
         self.revision = revision
         self.device = device
+        self.max_model_len = max_model_len
+        self._gpu_lock = threading.Lock()
 
         self.tokenizer = AutoTokenizer.from_pretrained(model_id, revision=revision)
         assert_single_token_labels(self.tokenizer)
@@ -167,8 +185,7 @@ class HFScorer:
                 "image scoring lands in M4 (needs AutoProcessor + torchvision)"
             )
 
-        torch = self._torch
-        inputs = self.tokenizer(prompt, return_tensors="pt").to(self.device)
+        inputs = self._encode(prompt)
         # We only read the last-position logits, so ask the backbone to project
         # just that one position through lm_head. On a ~150k-vocab VLM at full
         # context (8192 tokens) this cuts the final allocation from ~2.5 GB to
@@ -176,11 +193,39 @@ class HFScorer:
         forward_kwargs: dict[str, Any] = {}
         if self._supports_logits_to_keep:
             forward_kwargs["logits_to_keep"] = 1
-        with torch.no_grad():
+        with self._gpu_guard():
             outputs = self._model(**inputs, **forward_kwargs)
-        last_logits = outputs.logits[0, -1, :]
-        selected = last_logits[allowed_token_ids].float().cpu().numpy()
+            last_logits = outputs.logits[0, -1, :]
+            selected = last_logits[allowed_token_ids].float().cpu().numpy()
         return np.asarray(selected, dtype=np.float32)
+
+    def _encode(self, prompt: str) -> Any:
+        """Tokenize on CPU and reject prompts over `max_model_len` before they
+        reach the GPU."""
+        inputs = self.tokenizer(prompt, return_tensors="pt")
+        n_tokens = int(inputs["input_ids"].shape[-1])
+        if self.max_model_len is not None and n_tokens > self.max_model_len:
+            raise InputTooLargeError(
+                f"prompt is {n_tokens} tokens; this server accepts at most "
+                f"{self.max_model_len} (BERNOULLI_MAX_MODEL_LEN)"
+            )
+        return inputs.to(self.device)
+
+    @contextmanager
+    def _gpu_guard(self) -> Iterator[None]:
+        """Hold the GPU lock for one forward pass under no_grad. On OOM, release
+        the allocator's cached blocks so the next request starts clean, and
+        surface it as InputTooLargeError instead of a bare 500."""
+        torch = self._torch
+        with self._gpu_lock:
+            try:
+                with torch.no_grad():
+                    yield
+            except torch.OutOfMemoryError as exc:
+                torch.cuda.empty_cache()
+                raise InputTooLargeError(
+                    "prompt ran out of GPU memory in a single forward pass; send a shorter one"
+                ) from exc
 
     def score_batch(
         self,
@@ -208,13 +253,12 @@ class HFScorer:
         can share the model + tokenizer that were loaded at construction. vLLM has
         its own generate path (lands in M4).
         """
-        torch = self._torch
-        inputs = self.tokenizer(prompt, return_tensors="pt").to(self.device)
+        inputs = self._encode(prompt)
         # Cast locally — `.generate()` lives on `GenerationMixin`, which every
         # instruct-tuned backbone inherits, but it isn't on PreTrainedModel's
         # own stubs so mypy can't see it from the typed-attribute path.
         model = cast(Any, self._model)
-        with torch.no_grad():
+        with self._gpu_guard():
             output_ids = model.generate(
                 **inputs,
                 max_new_tokens=max_new_tokens,
@@ -249,4 +293,5 @@ def load_scorer(settings: object | None = None) -> Scorer:
         revision=s.model_revision,  # type: ignore[attr-defined]
         dtype=s.dtype,  # type: ignore[attr-defined]
         device=s.device,  # type: ignore[attr-defined]
+        max_model_len=s.max_model_len,  # type: ignore[attr-defined]
     )

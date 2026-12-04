@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from bernoulli.labels import letter_token_ids
+from bernoulli.scorer import InputTooLargeError
 from bernoulli.server import create_app
 
 
@@ -282,6 +283,31 @@ class TestInstructions:
         )
         assert r.status_code == 501
         assert "image" in r.json()["detail"].lower()
+
+
+class _TooLargeScorer(_ConstantScorer):
+    def score(
+        self,
+        prompt: str,
+        allowed_token_ids: list[int],
+        *,
+        images: list[str] | None = None,
+    ) -> np.ndarray:
+        raise InputTooLargeError("prompt is 99999 tokens")
+
+
+class TestInputTooLarge:
+    def test_decide_413(self) -> None:
+        client = TestClient(create_app(scorer=_TooLargeScorer()))
+        r = client.post(
+            "/v1/decide",
+            json={
+                "state": {"text": "x"},
+                "questions": [{"id": "a", "type": "binary", "prompt": "?"}],
+            },
+        )
+        assert r.status_code == 413
+        assert "99999 tokens" in r.json()["detail"]
 
 
 class _GeneratingScorer(_ConstantScorer):

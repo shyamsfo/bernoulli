@@ -38,7 +38,7 @@ from bernoulli.calibrate import Calibration, load_calibration
 from bernoulli.config import load_settings
 from bernoulli.decide import decide
 from bernoulli.generative import generative_decide
-from bernoulli.scorer import Scorer, load_scorer
+from bernoulli.scorer import InputTooLargeError, Scorer, load_scorer
 from bernoulli.types import DecideRequest, DecideResponse
 
 if TYPE_CHECKING:
@@ -199,6 +199,8 @@ def create_app(
             )
         except NotImplementedError as exc:
             raise HTTPException(status_code=501, detail=str(exc)) from exc
+        except InputTooLargeError as exc:
+            raise HTTPException(status_code=413, detail=str(exc)) from exc
 
     @app.post(
         "/v1/generate",
@@ -227,6 +229,8 @@ def create_app(
             return generative_decide(request, scorer_)
         except NotImplementedError as exc:
             raise HTTPException(status_code=501, detail=str(exc)) from exc
+        except InputTooLargeError as exc:
+            raise HTTPException(status_code=413, detail=str(exc)) from exc
 
     return app
 
