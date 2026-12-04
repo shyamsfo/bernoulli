@@ -133,7 +133,13 @@ class HFScorer:
     on a thread pool, and concurrent passes over one model on one GPU each
     allocate their own activations, so a burst of long prompts OOMs together.
     One pass at a time keeps peak memory at weights + one prompt's activations.
+
+    `max_concurrency = 1` tells the server to queue whole requests ahead of the
+    scorer (see bernoulli.server), so concurrent requests finish one after
+    another instead of interleaving forward passes and all finishing late.
     """
+
+    max_concurrency = 1
 
     def __init__(
         self,

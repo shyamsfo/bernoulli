@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import threading
+
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
@@ -308,6 +310,83 @@ class TestInputTooLarge:
         )
         assert r.status_code == 413
         assert "99999 tokens" in r.json()["detail"]
+
+
+class _BlockingScorer(_ConstantScorer):
+    """Holds every score() call until `release` is set; optionally single-concurrency."""
+
+    def __init__(self, *, single: bool) -> None:
+        super().__init__()
+        if single:
+            self.max_concurrency = 1
+        self.entered = threading.Event()
+        self.release = threading.Event()
+
+    def score(
+        self,
+        prompt: str,
+        allowed_token_ids: list[int],
+        *,
+        images: list[str] | None = None,
+    ) -> np.ndarray:
+        self.entered.set()
+        assert self.release.wait(timeout=5)
+        return super().score(prompt, allowed_token_ids)
+
+
+_BINARY_REQ = {
+    "state": {"text": "x"},
+    "questions": [{"id": "a", "type": "binary", "prompt": "?"}],
+}
+
+
+class TestRequestGate:
+    def _occupy(self, client: TestClient, scorer: _BlockingScorer) -> threading.Thread:
+        first = threading.Thread(
+            target=client.post, args=("/v1/decide",), kwargs={"json": _BINARY_REQ}
+        )
+        first.start()
+        assert scorer.entered.wait(timeout=5)
+        return first
+
+    def test_busy_single_concurrency_scorer_returns_503(self) -> None:
+        scorer = _BlockingScorer(single=True)
+        client = TestClient(create_app(scorer=scorer, queue_timeout_s=0.1))
+        first = self._occupy(client, scorer)
+        try:
+            r = client.post("/v1/decide", json=_BINARY_REQ)
+        finally:
+            scorer.release.set()
+            first.join()
+        assert r.status_code == 503
+        assert r.headers["Retry-After"] == "1"
+        assert "busy" in r.json()["detail"]
+
+    def test_slot_freed_after_request(self) -> None:
+        scorer = _BlockingScorer(single=True)
+        scorer.release.set()
+        client = TestClient(create_app(scorer=scorer, queue_timeout_s=0.1))
+        assert client.post("/v1/decide", json=_BINARY_REQ).status_code == 200
+        assert client.post("/v1/decide", json=_BINARY_REQ).status_code == 200
+
+    def test_concurrent_scorer_is_not_gated(self) -> None:
+        scorer = _BlockingScorer(single=False)
+        client = TestClient(create_app(scorer=scorer, queue_timeout_s=0.1))
+        first = self._occupy(client, scorer)
+        result: dict[str, int] = {}
+        second = threading.Thread(
+            target=lambda: result.setdefault(
+                "code", client.post("/v1/decide", json=_BINARY_REQ).status_code
+            )
+        )
+        second.start()
+        second.join(timeout=0.5)
+        # Still blocked inside score() (not rejected by the gate) until released.
+        assert second.is_alive()
+        scorer.release.set()
+        first.join()
+        second.join()
+        assert result["code"] == 200
 
 
 class _GeneratingScorer(_ConstantScorer):

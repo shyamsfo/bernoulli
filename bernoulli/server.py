@@ -26,8 +26,10 @@ decide() call.
 
 from __future__ import annotations
 
+import math
 import os
-from contextlib import asynccontextmanager
+import threading
+from contextlib import asynccontextmanager, contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
@@ -42,7 +44,9 @@ from bernoulli.scorer import InputTooLargeError, Scorer, load_scorer
 from bernoulli.types import DecideRequest, DecideResponse
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator, Awaitable, Callable
+    from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
+
+DEFAULT_QUEUE_TIMEOUT_S = 60.0
 
 
 def _load_calibration_if_configured() -> Calibration | None:
@@ -56,6 +60,35 @@ def _load_api_keys() -> frozenset[str]:
     """Parse BERNOULLI_API_KEYS as comma-separated tokens. Empty set = auth disabled."""
     raw = os.environ.get("BERNOULLI_API_KEYS", "")
     return frozenset(k.strip() for k in raw.split(",") if k.strip())
+
+
+class _RequestGate:
+    """Queue whole requests in front of a scorer that can only run one at a time.
+
+    Scorers without `max_concurrency == 1` (e.g. vLLM, which batches
+    internally) pass straight through. A request that can't get the slot
+    within `timeout_s` gets 503 + Retry-After instead of waiting past the
+    reverse proxy's read timeout.
+    """
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+
+    @contextmanager
+    def slot(self, scorer: object, timeout_s: float) -> Iterator[None]:
+        if getattr(scorer, "max_concurrency", None) != 1:
+            yield
+            return
+        if not self._lock.acquire(timeout=timeout_s):
+            raise HTTPException(
+                status_code=503,
+                detail=f"server busy: waited {timeout_s:g}s for the GPU; retry later",
+                headers={"Retry-After": str(max(1, math.ceil(timeout_s / 2)))},
+            )
+        try:
+            yield
+        finally:
+            self._lock.release()
 
 
 @asynccontextmanager
@@ -73,6 +106,7 @@ def create_app(
     scorer: Scorer | None = None,
     calibration: Calibration | None = None,
     api_keys: frozenset[str] | None = None,
+    queue_timeout_s: float | None = None,
 ) -> FastAPI:
     """Build the FastAPI app.
 
@@ -85,6 +119,11 @@ def create_app(
     tokens. If None, keys are read from the BERNOULLI_API_KEYS env var at
     construction time (comma-separated). An empty set disables auth —
     appropriate for local dev and tests, never for a public endpoint.
+
+    `queue_timeout_s`: how long a request may wait behind others on a
+    single-concurrency scorer before 503. None = settings value
+    (BERNOULLI_QUEUE_TIMEOUT_S), or DEFAULT_QUEUE_TIMEOUT_S under an injected
+    scorer.
     """
     if api_keys is None:
         api_keys = _load_api_keys()
@@ -131,6 +170,14 @@ def create_app(
         app.state.settings = None
     else:
         app = FastAPI(**app_kwargs, lifespan=lifespan)
+
+    gate = _RequestGate()
+
+    def _queue_timeout() -> float:
+        if queue_timeout_s is not None:
+            return queue_timeout_s
+        settings = app.state.settings
+        return settings.queue_timeout_s if settings is not None else DEFAULT_QUEUE_TIMEOUT_S
 
     @app.middleware("http")
     async def _api_key_auth(
@@ -192,11 +239,12 @@ def create_app(
         `question.id`), plus the model id, calibration version, and server-side
         latency in milliseconds."""
         try:
-            return decide(
-                request,
-                cast(Scorer, app.state.scorer),
-                calibration=app.state.calibration,
-            )
+            with gate.slot(app.state.scorer, _queue_timeout()):
+                return decide(
+                    request,
+                    cast(Scorer, app.state.scorer),
+                    calibration=app.state.calibration,
+                )
         except NotImplementedError as exc:
             raise HTTPException(status_code=501, detail=str(exc)) from exc
         except InputTooLargeError as exc:
@@ -226,7 +274,8 @@ def create_app(
                 ),
             )
         try:
-            return generative_decide(request, scorer_)
+            with gate.slot(scorer_, _queue_timeout()):
+                return generative_decide(request, scorer_)
         except NotImplementedError as exc:
             raise HTTPException(status_code=501, detail=str(exc)) from exc
         except InputTooLargeError as exc:

@@ -55,6 +55,15 @@ class Settings(BaseSettings):
         default="cuda", description="torch device string, e.g. 'cuda', 'cuda:0', 'cpu'"
     )
     max_model_len: int = Field(default=32768, ge=1024, le=262144)
+    queue_timeout_s: float = Field(
+        default=60.0,
+        gt=0,
+        le=3600,
+        description=(
+            "Max seconds a request waits for the GPU behind other requests on a "
+            "single-concurrency scorer (HF) before getting 503 + Retry-After."
+        ),
+    )
 
     # ---- scorer selection -------------------------------------------------
     scorer: ScorerBackend = Field(
